@@ -1,0 +1,211 @@
+<?php
+include("conexion.php");
+$folio_pedido = "";
+$numero_mesa = "";
+$clave_platillo = "";
+$telefono_cliente = "";
+$cantidad = "";
+$total_pedido = "";
+$fecha_pedido = "";
+$mensaje = "";
+
+// AGREGAR (inserta un registro nuevo con consulta preparada)
+if (isset($_POST['AGREGAR'])) {
+    $folio_pedido = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
+    $numero_mesa = trim(isset($_POST['numero_mesa']) ? $_POST['numero_mesa'] : "");
+    $clave_platillo = trim(isset($_POST['clave_platillo']) ? $_POST['clave_platillo'] : "");
+    $telefono_cliente = trim(isset($_POST['telefono_cliente']) ? $_POST['telefono_cliente'] : "");
+    $cantidad = trim(isset($_POST['cantidad']) ? $_POST['cantidad'] : "");
+    $total_pedido = trim(isset($_POST['total_pedido']) ? $_POST['total_pedido'] : "");
+    $fecha_pedido = trim(isset($_POST['fecha_pedido']) ? $_POST['fecha_pedido'] : "");
+    if ($folio_pedido === "" || $numero_mesa === "" || $clave_platillo === "" || $cantidad === "" || $total_pedido === "" || $fecha_pedido === "") {
+        $mensaje = "Completa todos los campos obligatorios.";
+    } elseif (($cantidad !== "" && !is_numeric($cantidad)) || ($total_pedido !== "" && !is_numeric($total_pedido))) {
+        $mensaje = "Error de validación: los campos numéricos deben contener valores válidos.";
+    } else {
+        $val_folio_pedido = $folio_pedido;
+        $val_numero_mesa = $numero_mesa;
+        $val_clave_platillo = $clave_platillo;
+        $val_telefono_cliente = ($telefono_cliente === "") ? null : $telefono_cliente;
+        $val_cantidad = ($cantidad === "") ? 0 : (int)$cantidad;
+        $val_total_pedido = ($total_pedido === "") ? 0.0 : (float)$total_pedido;
+        $val_fecha_pedido = $fecha_pedido;
+        $stmt = mysqli_prepare($conexion, "INSERT INTO pedidos (folio_pedido, numero_mesa, clave_platillo, telefono_cliente, cantidad, total_pedido, fecha_pedido) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "ssssids", $val_folio_pedido, $val_numero_mesa, $val_clave_platillo, $val_telefono_cliente, $val_cantidad, $val_total_pedido, $val_fecha_pedido);
+            if (mysqli_stmt_execute($stmt)) {
+                $mensaje = "Registro agregado correctamente.";
+                $folio_pedido = "";
+                $numero_mesa = "";
+                $clave_platillo = "";
+                $telefono_cliente = "";
+                $cantidad = "";
+                $total_pedido = "";
+                $fecha_pedido = "";
+            } else {
+                $mensaje = "Error al agregar (verifica claves duplicadas o llaves foráneas): " . mysqli_stmt_error($stmt);
+            }
+            mysqli_stmt_close($stmt);
+        } else {
+            $mensaje = "Error en la consulta: " . mysqli_error($conexion);
+        }
+    }
+}
+
+// GUARDAR (actualiza un registro existente según su clave primaria)
+if (isset($_POST['GUARDAR'])) {
+    $folio_pedido = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
+    $numero_mesa = trim(isset($_POST['numero_mesa']) ? $_POST['numero_mesa'] : "");
+    $clave_platillo = trim(isset($_POST['clave_platillo']) ? $_POST['clave_platillo'] : "");
+    $telefono_cliente = trim(isset($_POST['telefono_cliente']) ? $_POST['telefono_cliente'] : "");
+    $cantidad = trim(isset($_POST['cantidad']) ? $_POST['cantidad'] : "");
+    $total_pedido = trim(isset($_POST['total_pedido']) ? $_POST['total_pedido'] : "");
+    $fecha_pedido = trim(isset($_POST['fecha_pedido']) ? $_POST['fecha_pedido'] : "");
+    if ($folio_pedido === "" || $numero_mesa === "" || $clave_platillo === "" || $cantidad === "" || $total_pedido === "" || $fecha_pedido === "") {
+        $mensaje = "Completa los campos obligatorios (incluyendo FOLIO_PEDIDO) para guardar cambios.";
+    } elseif (($cantidad !== "" && !is_numeric($cantidad)) || ($total_pedido !== "" && !is_numeric($total_pedido))) {
+        $mensaje = "Error de validación: los campos numéricos deben contener valores válidos.";
+    } else {
+        $val_folio_pedido = $folio_pedido;
+        $val_numero_mesa = $numero_mesa;
+        $val_clave_platillo = $clave_platillo;
+        $val_telefono_cliente = ($telefono_cliente === "") ? null : $telefono_cliente;
+        $val_cantidad = ($cantidad === "") ? 0 : (int)$cantidad;
+        $val_total_pedido = ($total_pedido === "") ? 0.0 : (float)$total_pedido;
+        $val_fecha_pedido = $fecha_pedido;
+        $stmt = mysqli_prepare($conexion, "UPDATE pedidos SET numero_mesa = ?, clave_platillo = ?, telefono_cliente = ?, cantidad = ?, total_pedido = ?, fecha_pedido = ? WHERE folio_pedido = ?");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "sssidss", $val_numero_mesa, $val_clave_platillo, $val_telefono_cliente, $val_cantidad, $val_total_pedido, $val_fecha_pedido, $val_folio_pedido);
+            if (mysqli_stmt_execute($stmt)) {
+                if (mysqli_stmt_affected_rows($stmt) > 0) {
+                    $mensaje = "Registro actualizado correctamente.";
+                } else {
+                    $mensaje = "No se realizaron cambios o no existe el registro con FOLIO_PEDIDO indicado.";
+                }
+            } else {
+                $mensaje = "Error al actualizar (verifica llaves foráneas): " . mysqli_stmt_error($stmt);
+            }
+            mysqli_stmt_close($stmt);
+        } else {
+            $mensaje = "Error en la consulta: " . mysqli_error($conexion);
+        }
+    }
+}
+
+// BUSCAR (localiza registros y rellena los campos)
+if (isset($_POST['BUSCAR'])) {
+    $criterio = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
+    if ($criterio === "") { $criterio = trim(isset($_POST['numero_mesa']) ? $_POST['numero_mesa'] : ""); }
+    if ($criterio === "") {
+        $mensaje = "Escribe un valor para buscar.";
+    } else {
+        $like_criterio = "%" . $criterio . "%";
+        $stmt = mysqli_prepare($conexion, "SELECT * FROM pedidos WHERE folio_pedido LIKE ? OR numero_mesa LIKE ? OR clave_platillo LIKE ? LIMIT 1");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "sss", $like_criterio, $like_criterio, $like_criterio);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            if ($res && $fila = mysqli_fetch_assoc($res)) {
+                $folio_pedido = (string)$fila['folio_pedido'];
+                $numero_mesa = (string)$fila['numero_mesa'];
+                $clave_platillo = (string)$fila['clave_platillo'];
+                $telefono_cliente = (string)$fila['telefono_cliente'];
+                $cantidad = (string)$fila['cantidad'];
+                $total_pedido = (string)$fila['total_pedido'];
+                $fecha_pedido = (string)$fila['fecha_pedido'];
+                $mensaje = "Registro encontrado.";
+            } else {
+                $mensaje = "No se encontró ningún registro coincidente.";
+            }
+            mysqli_stmt_close($stmt);
+        }
+    }
+}
+
+// ELIMINAR (borra el registro seleccionado por su clave primaria)
+if (isset($_POST['ELIMINAR'])) {
+    $clave_borrar = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
+    if ($clave_borrar === "") {
+        $mensaje = "Indica la clave (FOLIO_PEDIDO) del registro a eliminar.";
+    } else {
+        $stmt = mysqli_prepare($conexion, "DELETE FROM pedidos WHERE folio_pedido = ?");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "s", $clave_borrar);
+            if (mysqli_stmt_execute($stmt)) {
+                if (mysqli_stmt_affected_rows($stmt) > 0) {
+                    $mensaje = "Registro eliminado correctamente.";
+                    $folio_pedido = "";
+                    $numero_mesa = "";
+                    $clave_platillo = "";
+                    $telefono_cliente = "";
+                    $cantidad = "";
+                    $total_pedido = "";
+                    $fecha_pedido = "";
+                } else {
+                    $mensaje = "No se encontró el registro para eliminar.";
+                }
+            } else {
+                $mensaje = "Error al eliminar (puede estar vinculado a otro módulo): " . mysqli_stmt_error($stmt);
+            }
+            mysqli_stmt_close($stmt);
+        }
+    }
+}
+?>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PEDIDOS - RESTAURANTE</title>
+<style type="text/css">
+body,td,th {
+	color: #111;
+	font-family: Arial, Helvetica, sans-serif;
+}
+body {
+	background-color: #E1F5FE;
+}
+table {
+	border-collapse: collapse;
+	background-color: #FFF;
+}
+th, td {
+	padding: 8px;
+}
+</style>
+</head>
+<body>
+<h2 align="center">RESTAURANTE - MÓDULO PEDIDOS</h2>
+<?php if ($mensaje !== "") { echo "<p align='center'><strong>" . htmlspecialchars($mensaje) . "</strong></p>"; } ?>
+<form name="form1" method="post" action="">
+  <table align="center" border="1">
+    <tr>
+      <th scope="col">FOLIO PEDIDO</th>
+      <th scope="col">NUMERO MESA</th>
+      <th scope="col">CLAVE PLATILLO</th>
+      <th scope="col">TELEFONO CLIENTE</th>
+      <th scope="col">CANTIDAD</th>
+      <th scope="col">TOTAL ($)</th>
+      <th scope="col">FECHA (AAAA-MM-DD)</th>
+    </tr>
+    <tr>
+      <td><input type="text" name="folio_pedido" id="folio_pedido" value="<?php echo htmlspecialchars($folio_pedido); ?>"></td>
+      <td><input type="text" name="numero_mesa" id="numero_mesa" value="<?php echo htmlspecialchars($numero_mesa); ?>"></td>
+      <td><input type="text" name="clave_platillo" id="clave_platillo" value="<?php echo htmlspecialchars($clave_platillo); ?>"></td>
+      <td><input type="text" name="telefono_cliente" id="telefono_cliente" value="<?php echo htmlspecialchars($telefono_cliente); ?>"></td>
+      <td><input type="text" name="cantidad" id="cantidad" value="<?php echo htmlspecialchars($cantidad); ?>"></td>
+      <td><input type="text" name="total_pedido" id="total_pedido" value="<?php echo htmlspecialchars($total_pedido); ?>"></td>
+      <td><input type="text" name="fecha_pedido" id="fecha_pedido" value="<?php echo htmlspecialchars($fecha_pedido); ?>"></td>
+    </tr>
+  </table>
+  <p align="center">
+    <input type="submit" name="AGREGAR" id="AGREGAR" value="AGREGAR">
+    <input type="submit" name="GUARDAR" id="GUARDAR" value="GUARDAR">
+    <input type="submit" name="ELIMINAR" id="ELIMINAR" value="ELIMINAR">
+    <input type="submit" name="BUSCAR" id="BUSCAR" value="BUSCAR">
+  </p>
+</form>
+<p>&nbsp;</p>
+<h1 align="center"><a href="pagina.php">REGRESAR</a></h1>
+</body>
+</html>
