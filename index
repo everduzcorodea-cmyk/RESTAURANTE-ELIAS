@@ -1,211 +1,160 @@
-<?php
-include("conexion.php");
-$folio_pedido = "";
-$numero_mesa = "";
-$clave_platillo = "";
-$telefono_cliente = "";
-$cantidad = "";
-$total_pedido = "";
-$fecha_pedido = "";
-$mensaje = "";
 
-// AGREGAR (inserta un registro nuevo con consulta preparada)
-if (isset($_POST['AGREGAR'])) {
-    $folio_pedido = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
-    $numero_mesa = trim(isset($_POST['numero_mesa']) ? $_POST['numero_mesa'] : "");
-    $clave_platillo = trim(isset($_POST['clave_platillo']) ? $_POST['clave_platillo'] : "");
-    $telefono_cliente = trim(isset($_POST['telefono_cliente']) ? $_POST['telefono_cliente'] : "");
-    $cantidad = trim(isset($_POST['cantidad']) ? $_POST['cantidad'] : "");
-    $total_pedido = trim(isset($_POST['total_pedido']) ? $_POST['total_pedido'] : "");
-    $fecha_pedido = trim(isset($_POST['fecha_pedido']) ? $_POST['fecha_pedido'] : "");
-    if ($folio_pedido === "" || $numero_mesa === "" || $clave_platillo === "" || $cantidad === "" || $total_pedido === "" || $fecha_pedido === "") {
-        $mensaje = "Completa todos los campos obligatorios.";
-    } elseif (($cantidad !== "" && !is_numeric($cantidad)) || ($total_pedido !== "" && !is_numeric($total_pedido))) {
-        $mensaje = "Error de validación: los campos numéricos deben contener valores válidos.";
-    } else {
-        $val_folio_pedido = $folio_pedido;
-        $val_numero_mesa = $numero_mesa;
-        $val_clave_platillo = $clave_platillo;
-        $val_telefono_cliente = ($telefono_cliente === "") ? null : $telefono_cliente;
-        $val_cantidad = ($cantidad === "") ? 0 : (int)$cantidad;
-        $val_total_pedido = ($total_pedido === "") ? 0.0 : (float)$total_pedido;
-        $val_fecha_pedido = $fecha_pedido;
-        $stmt = mysqli_prepare($conexion, "INSERT INTO pedidos (folio_pedido, numero_mesa, clave_platillo, telefono_cliente, cantidad, total_pedido, fecha_pedido) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, "ssssids", $val_folio_pedido, $val_numero_mesa, $val_clave_platillo, $val_telefono_cliente, $val_cantidad, $val_total_pedido, $val_fecha_pedido);
-            if (mysqli_stmt_execute($stmt)) {
-                $mensaje = "Registro agregado correctamente.";
-                $folio_pedido = "";
-                $numero_mesa = "";
-                $clave_platillo = "";
-                $telefono_cliente = "";
-                $cantidad = "";
-                $total_pedido = "";
-                $fecha_pedido = "";
-            } else {
-                $mensaje = "Error al agregar (verifica claves duplicadas o llaves foráneas): " . mysqli_stmt_error($stmt);
-            }
-            mysqli_stmt_close($stmt);
-        } else {
-            $mensaje = "Error en la consulta: " . mysqli_error($conexion);
-        }
-    }
-}
-
-// GUARDAR (actualiza un registro existente según su clave primaria)
-if (isset($_POST['GUARDAR'])) {
-    $folio_pedido = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
-    $numero_mesa = trim(isset($_POST['numero_mesa']) ? $_POST['numero_mesa'] : "");
-    $clave_platillo = trim(isset($_POST['clave_platillo']) ? $_POST['clave_platillo'] : "");
-    $telefono_cliente = trim(isset($_POST['telefono_cliente']) ? $_POST['telefono_cliente'] : "");
-    $cantidad = trim(isset($_POST['cantidad']) ? $_POST['cantidad'] : "");
-    $total_pedido = trim(isset($_POST['total_pedido']) ? $_POST['total_pedido'] : "");
-    $fecha_pedido = trim(isset($_POST['fecha_pedido']) ? $_POST['fecha_pedido'] : "");
-    if ($folio_pedido === "" || $numero_mesa === "" || $clave_platillo === "" || $cantidad === "" || $total_pedido === "" || $fecha_pedido === "") {
-        $mensaje = "Completa los campos obligatorios (incluyendo FOLIO_PEDIDO) para guardar cambios.";
-    } elseif (($cantidad !== "" && !is_numeric($cantidad)) || ($total_pedido !== "" && !is_numeric($total_pedido))) {
-        $mensaje = "Error de validación: los campos numéricos deben contener valores válidos.";
-    } else {
-        $val_folio_pedido = $folio_pedido;
-        $val_numero_mesa = $numero_mesa;
-        $val_clave_platillo = $clave_platillo;
-        $val_telefono_cliente = ($telefono_cliente === "") ? null : $telefono_cliente;
-        $val_cantidad = ($cantidad === "") ? 0 : (int)$cantidad;
-        $val_total_pedido = ($total_pedido === "") ? 0.0 : (float)$total_pedido;
-        $val_fecha_pedido = $fecha_pedido;
-        $stmt = mysqli_prepare($conexion, "UPDATE pedidos SET numero_mesa = ?, clave_platillo = ?, telefono_cliente = ?, cantidad = ?, total_pedido = ?, fecha_pedido = ? WHERE folio_pedido = ?");
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, "sssidss", $val_numero_mesa, $val_clave_platillo, $val_telefono_cliente, $val_cantidad, $val_total_pedido, $val_fecha_pedido, $val_folio_pedido);
-            if (mysqli_stmt_execute($stmt)) {
-                if (mysqli_stmt_affected_rows($stmt) > 0) {
-                    $mensaje = "Registro actualizado correctamente.";
-                } else {
-                    $mensaje = "No se realizaron cambios o no existe el registro con FOLIO_PEDIDO indicado.";
-                }
-            } else {
-                $mensaje = "Error al actualizar (verifica llaves foráneas): " . mysqli_stmt_error($stmt);
-            }
-            mysqli_stmt_close($stmt);
-        } else {
-            $mensaje = "Error en la consulta: " . mysqli_error($conexion);
-        }
-    }
-}
-
-// BUSCAR (localiza registros y rellena los campos)
-if (isset($_POST['BUSCAR'])) {
-    $criterio = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
-    if ($criterio === "") { $criterio = trim(isset($_POST['numero_mesa']) ? $_POST['numero_mesa'] : ""); }
-    if ($criterio === "") {
-        $mensaje = "Escribe un valor para buscar.";
-    } else {
-        $like_criterio = "%" . $criterio . "%";
-        $stmt = mysqli_prepare($conexion, "SELECT * FROM pedidos WHERE folio_pedido LIKE ? OR numero_mesa LIKE ? OR clave_platillo LIKE ? LIMIT 1");
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, "sss", $like_criterio, $like_criterio, $like_criterio);
-            mysqli_stmt_execute($stmt);
-            $res = mysqli_stmt_get_result($stmt);
-            if ($res && $fila = mysqli_fetch_assoc($res)) {
-                $folio_pedido = (string)$fila['folio_pedido'];
-                $numero_mesa = (string)$fila['numero_mesa'];
-                $clave_platillo = (string)$fila['clave_platillo'];
-                $telefono_cliente = (string)$fila['telefono_cliente'];
-                $cantidad = (string)$fila['cantidad'];
-                $total_pedido = (string)$fila['total_pedido'];
-                $fecha_pedido = (string)$fila['fecha_pedido'];
-                $mensaje = "Registro encontrado.";
-            } else {
-                $mensaje = "No se encontró ningún registro coincidente.";
-            }
-            mysqli_stmt_close($stmt);
-        }
-    }
-}
-
-// ELIMINAR (borra el registro seleccionado por su clave primaria)
-if (isset($_POST['ELIMINAR'])) {
-    $clave_borrar = trim(isset($_POST['folio_pedido']) ? $_POST['folio_pedido'] : "");
-    if ($clave_borrar === "") {
-        $mensaje = "Indica la clave (FOLIO_PEDIDO) del registro a eliminar.";
-    } else {
-        $stmt = mysqli_prepare($conexion, "DELETE FROM pedidos WHERE folio_pedido = ?");
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, "s", $clave_borrar);
-            if (mysqli_stmt_execute($stmt)) {
-                if (mysqli_stmt_affected_rows($stmt) > 0) {
-                    $mensaje = "Registro eliminado correctamente.";
-                    $folio_pedido = "";
-                    $numero_mesa = "";
-                    $clave_platillo = "";
-                    $telefono_cliente = "";
-                    $cantidad = "";
-                    $total_pedido = "";
-                    $fecha_pedido = "";
-                } else {
-                    $mensaje = "No se encontró el registro para eliminar.";
-                }
-            } else {
-                $mensaje = "Error al eliminar (puede estar vinculado a otro módulo): " . mysqli_stmt_error($stmt);
-            }
-            mysqli_stmt_close($stmt);
-        }
-    }
-}
-?>
-<!doctype html>
-<html>
+<!DOCTYPE html>
+<html lang="es">
 <head>
-<meta charset="utf-8">
-<title>PEDIDOS - RESTAURANTE</title>
-<style type="text/css">
-body,td,th {
-	color: #111;
-	font-family: Arial, Helvetica, sans-serif;
-}
-body {
-	background-color: #E1F5FE;
-}
-table {
-	border-collapse: collapse;
-	background-color: #FFF;
-}
-th, td {
-	padding: 8px;
-}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurante Delicioso</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #fff8f0;
+            color: #333;
+        }
+
+        header {
+            background: #8b2500;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        nav {
+            background: #401400;
+            padding: 15px;
+            text-align: center;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin: 15px;
+        }
+
+        .inicio {
+            text-align: center;
+            padding: 100px 20px;
+            background: #d97735;
+            color: white;
+        }
+
+        .inicio h2 {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+
+        .menu {
+            padding: 50px 20px;
+            text-align: center;
+        }
+
+        .platillos {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .plato {
+            background: white;
+            padding: 25px;
+            width: 250px;
+            border-radius: 12px;
+            box-shadow: 0 3px 10px #ccc;
+        }
+
+        .plato h3 {
+            color: #a33300;
+            margin: 10px;
+        }
+
+        .contacto {
+            background: #401400;
+            color: white;
+            text-align: center;
+            padding: 40px;
+        }
+
+        footer {
+            background: #222;
+            color: white;
+            text-align: center;
+            padding: 15px;
+        }
+
+        button {
+            background: #8b2500;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+    </style>
 </head>
 <body>
-<h2 align="center">RESTAURANTE - MÓDULO PEDIDOS</h2>
-<?php if ($mensaje !== "") { echo "<p align='center'><strong>" . htmlspecialchars($mensaje) . "</strong></p>"; } ?>
-<form name="form1" method="post" action="">
-  <table align="center" border="1">
-    <tr>
-      <th scope="col">FOLIO PEDIDO</th>
-      <th scope="col">NUMERO MESA</th>
-      <th scope="col">CLAVE PLATILLO</th>
-      <th scope="col">TELEFONO CLIENTE</th>
-      <th scope="col">CANTIDAD</th>
-      <th scope="col">TOTAL ($)</th>
-      <th scope="col">FECHA (AAAA-MM-DD)</th>
-    </tr>
-    <tr>
-      <td><input type="text" name="folio_pedido" id="folio_pedido" value="<?php echo htmlspecialchars($folio_pedido); ?>"></td>
-      <td><input type="text" name="numero_mesa" id="numero_mesa" value="<?php echo htmlspecialchars($numero_mesa); ?>"></td>
-      <td><input type="text" name="clave_platillo" id="clave_platillo" value="<?php echo htmlspecialchars($clave_platillo); ?>"></td>
-      <td><input type="text" name="telefono_cliente" id="telefono_cliente" value="<?php echo htmlspecialchars($telefono_cliente); ?>"></td>
-      <td><input type="text" name="cantidad" id="cantidad" value="<?php echo htmlspecialchars($cantidad); ?>"></td>
-      <td><input type="text" name="total_pedido" id="total_pedido" value="<?php echo htmlspecialchars($total_pedido); ?>"></td>
-      <td><input type="text" name="fecha_pedido" id="fecha_pedido" value="<?php echo htmlspecialchars($fecha_pedido); ?>"></td>
-    </tr>
-  </table>
-  <p align="center">
-    <input type="submit" name="AGREGAR" id="AGREGAR" value="AGREGAR">
-    <input type="submit" name="GUARDAR" id="GUARDAR" value="GUARDAR">
-    <input type="submit" name="ELIMINAR" id="ELIMINAR" value="ELIMINAR">
-    <input type="submit" name="BUSCAR" id="BUSCAR" value="BUSCAR">
-  </p>
-</form>
-<p>&nbsp;</p>
-<h1 align="center"><a href="pagina.php">REGRESAR</a></h1>
+
+    <header>
+        <h1>🍽️ Restaurante Delicioso</h1>
+        <p>El mejor sabor en cada platillo</p>
+    </header>
+
+    <nav>
+        <a href="#inicio">Inicio</a>
+        <a href="#menu">Menú</a>
+        <a href="#contacto">Contacto</a>
+    </nav>
+
+    <section class="inicio" id="inicio">
+        <h2>¡Bienvenido!</h2>
+        <p>Disfruta de comida deliciosa preparada con amor.</p>
+        <button onclick="location.href='#menu'">
+            Ver nuestro menú
+        </button>
+    </section>
+
+    <section class="menu" id="menu">
+        <h2>🍔 Nuestro Menú</h2>
+
+        <div class="platillos">
+            <div class="plato">
+                <h3>Hamburguesa</h3>
+                <p>Carne, queso, lechuga y tomate.</p>
+                <h3>$120</h3>
+            </div>
+
+            <div class="plato">
+                <h3>Pizza</h3>
+                <p>Pizza de queso y pepperoni.</p>
+                <h3>$150</h3>
+            </div>
+
+            <div class="plato">
+                <h3>Tacos</h3>
+                <p>Deliciosos tacos de carne.</p>
+                <h3>$90</h3>
+            </div>
+        </div>
+    </section>
+
+    <section class="contacto" id="contacto">
+        <h2>📞 Contáctanos</h2>
+        <p>Teléfono: 555-123-4567</p>
+        <p>Dirección: Calle Principal #123</p>
+        <p>Horario: Lunes a Domingo, 9 AM - 10 PM</p>
+    </section>
+
+    <footer>
+        <p>© 2026 Restaurante Delicioso</p>
+    </footer>
+
 </body>
 </html>
